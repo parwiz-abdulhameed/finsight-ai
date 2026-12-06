@@ -2,13 +2,13 @@
 
 **A Personal Finance and Expense Tracking Platform**
 
-FinSight AI is a web-based application designed to make expense tracking and receipt management easier. Users can upload receipts, invoices, and bank statements, keep their financial records organized, and gain a clearer understanding of their spending habits.
+FinSight AI is a web-based application designed to make expense tracking and receipt management easier. Users can upload receipts and supported financial documents, keep their financial records organized, and gain a clearer understanding of their spending habits.
 
-The application extracts information from uploaded documents, organizes transactions into categories, tracks monthly expenses, and highlights unusual spending activity. It also includes a conversational finance assistant that allows users to ask questions about their own financial records and receive answers based on stored data.
+The application extracts information from uploaded documents, organizes transactions into categories, tracks monthly expenses, and highlights unusual spending activity. It also includes a conversational finance assistant that allows users to ask questions about their financial records and receive answers based on stored data.
 
 ## Features
 
-- **Receipt and Document Upload:** Upload receipts, e-invoices, and bank statements in JPG, PNG, WEBP, and PDF formats.
+- **Receipt and Document Upload:** Upload JPG, PNG, WEBP, and PDF documents.
 - **Automatic Data Extraction:** Extract merchant names, transaction dates, purchased items, prices, and total amounts using OCR and document-processing services.
 - **Expense Categorization:** Organize transactions into categories such as Groceries, Food & Dining, Utilities, Transportation, Clothing, and Other.
 - **Expense Dashboard:** View monthly spending, category distributions, recent receipts, and financial notifications.
@@ -86,9 +86,9 @@ The finance assistant combines database queries with vector-based document retri
 
 When a user submits a question, the system identifies relevant information such as the requested date range, spending category, or merchant.
 
-Financial calculations are performed using database queries rather than estimated values. Relevant receipt records can also be retrieved through vector similarity search and used as additional context.
+Financial calculations are performed using database queries. Relevant receipt records can also be retrieved through vector similarity search and used as additional context.
 
-The response is then generated using the available financial information, with related receipts displayed as sources where applicable.
+The response is generated using the available financial information, with related receipts displayed as sources where applicable.
 
 ### Spending Anomaly Detection
 
@@ -96,7 +96,7 @@ The application compares a receipt's total amount with the average spending for 
 
 A notification is generated when the current transaction exceeds that average by the configured threshold. At least two previous receipts are required to perform the comparison.
 
-The default threshold is 50%, and the behavior can be adjusted through the application settings.
+The default threshold is 50%.
 
 ---
 
@@ -115,9 +115,11 @@ Before running the application, make sure you have:
 ### 1. Clone the Repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/YOUR_USERNAME/finsight-ai.git
 cd finsight-ai
 ```
+
+Replace `YOUR_USERNAME` with your GitHub username.
 
 ### 2. Configure Environment Variables
 
@@ -161,17 +163,19 @@ Once the services are running, the application is available at:
 
 | Service | URL |
 |---|---|
-| FinSight AI | [http://localhost:3000](http://localhost:3000) |
-| Backend API | [http://localhost:8000](http://localhost:8000) |
-| Swagger API Documentation | [http://localhost:8000/docs](http://localhost:8000/docs) |
-| MinIO Console | [http://localhost:9001](http://localhost:9001) |
+| FinSight AI | http://localhost:3000 |
+| Backend API | http://localhost:8000 |
+| Swagger API Documentation | http://localhost:8000/docs |
+| MinIO Console | http://localhost:9001 |
 
-Default MinIO console credentials:
+Default MinIO console credentials for local development:
 
 ```text
 Username: minioadmin
 Password: minioadmin
 ```
+
+**Security note:** Change the default credentials before using the application in a production environment.
 
 ### Useful Docker Commands
 
@@ -219,7 +223,7 @@ docker compose down
 
 ### 1. Create an Account
 
-Open [http://localhost:3000](http://localhost:3000) and register with an email address and password.
+Open http://localhost:3000 and register with an email address and password.
 
 Each user has access to their own financial records.
 
@@ -256,6 +260,8 @@ Open the **Upload Receipt** page and select a JPG, PNG, WEBP, or PDF document.
 The maximum supported file size is 10 MB.
 
 After uploading, the application displays the processing status and shows the extracted receipt information when processing is complete.
+
+OCR and extraction results may require review, depending on the quality and layout of the uploaded document.
 
 ### 6. Ask Questions About Your Spending
 
@@ -330,7 +336,7 @@ The backend exposes a REST API under `/api/v1`.
 
 Interactive API documentation is available at:
 
-[http://localhost:8000/docs](http://localhost:8000/docs)
+http://localhost:8000/docs
 
 For protected endpoints, use the **Authorize** button in Swagger UI and provide the access token returned by the login endpoint.
 
@@ -353,29 +359,16 @@ finsight-ai/
 │   │
 │   ├── app/
 │   │   ├── main.py
-│   │   │
 │   │   ├── core/
-│   │   │   ├── config
-│   │   │   ├── security
-│   │   │   ├── database
-│   │   │   └── s3
-│   │   │
 │   │   ├── models/
 │   │   ├── schemas/
-│   │   │
 │   │   ├── api/
 │   │   │   └── v1/
-│   │   │       ├── auth
-│   │   │       ├── receipts
-│   │   │       ├── analytics
-│   │   │       └── chat
-│   │   │
 │   │   ├── services/
 │   │   │   ├── ocr_service
-│   │   │   ├── ai_service
-│   │   │   ├── rag_service
-│   │   │   └── receipt_service
-│   │   │
+│   │   │   ├── ai_service.py
+│   │   │   ├── rag_service.py
+│   │   │   └── receipt_service.py
 │   │   ├── demo/
 │   │   └── worker/
 │   │
@@ -384,7 +377,6 @@ finsight-ai/
 └── frontend/
     ├── Dockerfile
     ├── package.json
-    │
     └── src/
         ├── app/
         │   ├── dashboard/
@@ -392,18 +384,14 @@ finsight-ai/
         │   ├── chat/
         │   ├── login/
         │   └── register/
-        │
         ├── components/
         │   ├── charts/
         │   ├── ui/
-        │   ├── app-shell
-        │   ├── chat-box
-        │   ├── receipt-card
-        │   └── demo-buttons
-        │
+        │   ├── app-shell.tsx
+        │   ├── chat-box.tsx
+        │   ├── receipt-card.tsx
+        │   └── demo-buttons.tsx
         └── lib/
-            ├── api-client
-            └── auth-context
 ```
 
 ---
@@ -415,15 +403,6 @@ Backend tests can be executed through Docker:
 ```bash
 docker compose run --rm backend pytest -q
 ```
-
-The test suite covers areas such as:
-
-- Authentication and password handling
-- Receipt parsing and fallback extraction
-- Structured data validation
-- Date and category detection
-- Currency formatting
-- API authorization
 
 ---
 
@@ -440,14 +419,37 @@ Before deploying the application to a production environment:
 - Apply an appropriate privacy policy for uploaded financial documents and external processing services.
 
 ---
+## Application Preview
+
+### 1. Login Page
+The login page allows users to securely access their FinSight AI accounts.
+
+![Login Page](https://github.com/user-attachments/assets/15f0bb43-6725-461b-b698-906c3139dd53)
+
+### 2. Dashboard
+The main dashboard provides an overview of the user's financial activities, expenses, and spending statistics.
+
+![Dashboard](https://github.com/user-attachments/assets/4fbb9a3f-7482-4bbf-a3b0-df5ee3c4842a)
+
+### 3. Invoice and Receipt Upload
+Users can upload invoices, receipts, and financial documents for automatic data extraction and transaction tracking.
+
+![Invoice and Receipt Upload](https://github.com/user-attachments/assets/1af76eaf-b500-449b-b2d7-cb60d53c376b)
+
+### 4. AI Financial Assistant
+The integrated AI assistant allows users to ask questions about their financial data and receive intelligent insights into their spending habits.
+
+![AI Financial Assistant](https://github.com/user-attachments/assets/0b663b9c-c3d1-4035-863c-f909d0a8fde4)
+
+
+
 
 ## License
 
-This project is available under the license specified in the repository. If no license file is included, all rights are reserved by the author.
+No license has been specified for this project.
 
 ---
 
 ## Author
 
 **Parwiz Abdul Hameed**
-
