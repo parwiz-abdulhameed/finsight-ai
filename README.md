@@ -119,7 +119,6 @@ git clone https://github.com/parwiz-abdulhameed/finsight-ai.git
 cd finsight-ai
 ```
 
-Replace `YOUR_USERNAME` with your GitHub username.
 
 ### 2. Configure Environment Variables
 
