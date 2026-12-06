@@ -115,7 +115,7 @@ Before running the application, make sure you have:
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/finsight-ai.git
+git clone https://github.com/parwiz-abdulhameed/finsight-ai.git
 cd finsight-ai
 ```
 
