@@ -446,7 +446,7 @@ The integrated AI assistant allows users to ask questions about their financial 
 
 ## License
 
-No license has been specified for this project.
+This project is licensed under the MIT License.
 
 ---
 
