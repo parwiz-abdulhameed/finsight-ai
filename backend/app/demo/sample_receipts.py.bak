@@ -1,0 +1,121 @@
+"""Demo Modu: (1) hizli tohum verisi, (2) gercek OCR hattini deneyen ornek fis goruntusu."""
+import io
+import logging
+import random
+import uuid
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import List
+
+from PIL import Image, ImageDraw, ImageFont
+from sqlalchemy import delete, select
+
+from app.core.database import sync_session
+from app.models import Receipt, User
+from app.schemas import ExtractedItem, ExtractedReceipt
+from app.services import receipt_service
+
+logger = logging.getLogger(__name__)
+
+CATALOG = {
+    "Market": (["Migros", "BİM", "A101", "ŞOK", "Carrefour"], [
+        ("Süt 1L", 32.5, 55), ("Ekmek", 12.0, 15), ("Yumurta 30'lu", 135.0, 160), ("Zeytinyağı 1L", 420.0, 620),
+        ("Kuşbaşı Et 1kg", 520.0, 780), ("Domates 1kg", 45.0, 70), ("Peynir 500g", 150.0, 240),
+        ("Çay 1kg", 210.0, 260), ("Deterjan", 180.0, 330), ("Makarna", 24.0, 38), ("Kahve 500g", 350.0, 480)]),
+    "Yeme-İçme": (["Köfteci Yusuf", "Starbucks", "Burger House", "Lezzet Lokantası"], [
+        ("Köfte Menü", 250.0, 340), ("Latte", 130.0, 160), ("Burger Menü", 280.0, 360), ("Çorba", 70.0, 95),
+        ("Tatlı", 90.0, 130), ("Ayran", 30.0, 40)]),
+    "Fatura": (["Enerjisa Elektrik", "İGDAŞ Doğalgaz", "Turkcell Fatura"], [
+        ("Elektrik Tüketimi", 600.0, 1100), ("Doğalgaz Tüketimi", 450.0, 1500), ("Mobil Hat Ücreti", 400.0, 450)]),
+    "Ulaşım": (["Opet Akaryakıt", "Shell Akaryakıt", "İstanbulkart Dolum"], [
+        ("Benzin 95 (35L)", 1400.0, 1800), ("Motorin (30L)", 1300.0, 1700), ("Kart Dolumu", 200.0, 500)]),
+    "Giyim": (["LC Waikiki", "Zara", "DeFacto"], [
+        ("Tişört", 250.0, 450), ("Pantolon", 600.0, 1100), ("Mont", 1500.0, 2800), ("Ayakkabı", 1200.0, 2400)]),
+}
+# kategori -> (aylik fis sayisi)
+PLAN = {"Market": 5, "Yeme-İçme": 3, "Fatura": 1, "Ulaşım": 2, "Giyim": 1}
+
+
+def _make(rng: random.Random, cat: str, d: date, big: bool = False) -> ExtractedReceipt:
+    merchants, catalog = CATALOG[cat]
+    n = rng.randint(3, 7) if cat == "Market" else rng.randint(1, 3)
+    picks = rng.sample(catalog, min(n, len(catalog)))
+    items: List[ExtractedItem] = []
+    for name, lo, hi in picks:
+        price = round(rng.uniform(lo, hi) * (2.6 if big else 1.0), 2)
+        items.append(ExtractedItem(name=name, quantity=1.0, price=price))
+    return ExtractedReceipt(
+        merchant_name=rng.choice(merchants), date=d, total_amount=round(sum(i.price for i in items), 2),
+        currency="TRY", category=cat, items=items,
+    )
+
+
+def create_demo_data(user_id: uuid.UUID) -> int:
+    """Son ~4 ayi kapsayan ornek fisler + son tarihte bilincli bir anomali uretir."""
+    rng = random.Random(42)
+    today = date.today()
+    specs = []
+    for month_back in range(3, -1, -1):
+        for cat, per_month in PLAN.items():
+            for _ in range(per_month):
+                d = today - timedelta(days=month_back * 30 + rng.randint(0, 27))
+                if d <= today:
+                    specs.append((d, cat))
+    specs.sort()
+    with sync_session() as session:
+        session.execute(delete(Receipt).where(Receipt.user_id == user_id, Receipt.is_demo.is_(True)))
+        session.flush()
+        for d, cat in specs:
+            r = Receipt(user_id=user_id, status="COMPLETED", original_filename="demo", content_type="demo", is_demo=True)
+            session.add(r)
+            session.flush()
+            receipt_service.apply_extraction(session, r, _make(rng, cat, d), None)
+            receipt_service.upsert_embedding(session, r)
+            receipt_service.check_anomaly(session, r)
+        # Anomali: dunku buyuk market alisverisi
+        r = Receipt(user_id=user_id, status="COMPLETED", original_filename="demo", content_type="demo", is_demo=True)
+        session.add(r)
+        session.flush()
+        receipt_service.apply_extraction(session, r, _make(rng, "Market", today - timedelta(days=1), big=True), None)
+        receipt_service.upsert_embedding(session, r)
+        receipt_service.check_anomaly(session, r)
+        return len(specs) + 1
+
+
+# ---------------- OCR hattini deneyen ornek fis goruntusu ----------------
+SAMPLES = [
+    ("MİGROS TİCARET A.Ş.", "Market", [("SÜT 1L", "32,50"), ("EKMEK", "12,00"), ("YUMURTA 15LI", "78,90"), ("ZEYTİNYAĞI 1L", "489,00"), ("DOMATES KG", "54,75")]),
+    ("KÖFTECİ YUSUF RESTORAN", "Yeme-İçme", [("KÖFTE MENÜ", "285,00"), ("AYRAN", "35,00"), ("KÜNEFE", "140,00")]),
+    ("OPET AKARYAKIT İSTASYONU", "Ulaşım", [("BENZİN 95 35L", "1.575,00")]),
+]
+
+
+def _parse_tl(s: str) -> float:
+    return float(s.replace(".", "").replace(",", "."))
+
+
+def render_sample_receipt(idx: int = 0) -> bytes:
+    name, _cat, items = SAMPLES[idx % len(SAMPLES)]
+    total = sum(_parse_tl(p) for _, p in items)
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 26)
+        big = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 30)
+    except OSError:
+        font = big = ImageFont.load_default()
+    h = 260 + 44 * len(items) + 120
+    img = Image.new("RGB", (720, h), "white")
+    d = ImageDraw.Draw(img)
+    y = 30
+    d.text((40, y), name, fill="black", font=big); y += 50
+    d.text((40, y), f"TARİH: {date.today():%d.%m.%Y}   SAAT: 14:32", fill="black", font=font); y += 40
+    d.text((40, y), "-" * 40, fill="black", font=font); y += 40
+    for n, p in items:
+        d.text((40, y), n, fill="black", font=font)
+        d.text((520, y), p, fill="black", font=font)
+        y += 44
+    d.text((40, y), "-" * 40, fill="black", font=font); y += 40
+    d.text((40, y), "TOPLAM", fill="black", font=big)
+    d.text((500, y), f"{total:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."), fill="black", font=big)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
