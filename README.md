@@ -421,8 +421,8 @@ Before deploying the application to a production environment:
 ---
 ## Application Preview
 
-### 1. Login Page
-The login page allows users to securely access their FinSight AI accounts.
+### 1. User Authentication (Login & Registration)
+New users can create an account and securely register on the platform. Existing users can log in to access their personal financial dashboard and manage their financial activities.
 
 ![Login Page](https://github.com/user-attachments/assets/15f0bb43-6725-461b-b698-906c3139dd53)
 
